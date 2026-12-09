@@ -35,7 +35,7 @@ const MCP_PRESETS = [
   {
     name: "verify_cis8004_agent",
     label: "verify_cis8004_agent",
-    args: { tokenId: "5a00000000000000" },
+    args: { tokenId: "6a08000000000000" },
   },
   {
     name: "evaluate_zk_trust_gate",
@@ -55,7 +55,7 @@ const MCP_PRESETS = [
   {
     name: "inspect_concordium_account",
     label: "inspect_concordium_account",
-    args: { address: "3hoBjtL583DTAT7qY5wVweSu6S6RamX2wQnuSsofexaCkd6E7Y" },
+    args: { address: "4mzwHEZNgsjkcjgxDunoXj4yZCeQsqepFt1Nzr3Au9G5Mr59XK" },
   },
 ];
 

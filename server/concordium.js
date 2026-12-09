@@ -284,6 +284,7 @@ export async function getLiveTelemetry(force = false) {
 }
 
 const FEATURED_TESTNET_TOKEN_IDS = [
+  "6a08000000000000",
   "5a00000000000000",
   "5b00000000000000",
   "5c00000000000000",

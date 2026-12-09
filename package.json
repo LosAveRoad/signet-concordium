@@ -9,9 +9,10 @@
     "test:server": "node --test server/tests/server.test.js",
     "dev:web": "vite --config web/vite.config.js",
     "build:web": "vite build --config web/vite.config.js",
-    "deploy:web": "rsync -a --delete web/dist/ /var/www/bot.fableim.lol/"
+    "deploy:web": "rsync -a --delete --exclude=demo.mp4 web/dist/ /var/www/bot.fableim.lol/"
   },
   "dependencies": {
+    "@concordium/web-sdk": "^12.1.0",
     "framer-motion": "^11.15.0",
     "lucide-react": "^0.469.0",
     "react": "^18.3.1",

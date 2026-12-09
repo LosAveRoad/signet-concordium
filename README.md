@@ -37,9 +37,15 @@ Every chain metric and contract read is fetched **live** from Concordium Testnet
 | **Protocol-Level Tokens (PLTs)** | `wallet-proxy.testnet.concordium.com/v0/plt/tokens` | Live catalog (`33` PLTs including `EURQ`, `VCHF`, `tUSDC`, `USDT`) with real Protocol 10 `allowList` / `denyList` compliance flags | Testnet Protocol 10 |
 | **Identity Providers & ARs** | `wallet-proxy.testnet.concordium.com/v0/ip_info` | Live Testnet Identity Providers (`IP#0`, `IP#3`) & Anonymity Revokers (`AR 1–3`) | Concordium Web3 ID |
 
-### Explicit Live vs. Zero-Wallet Sandbox Transparency
+### Explicit Live On-Chain Writes & Zero-Wallet Client Mode Transparency
+- **Live On-Chain Registration & Settlement (Concordium Testnet)**:
+  - **Signet Owner Account (`IP#0`)**: [`4mzwHEZNgsjkcjgxDunoXj4yZCeQsqepFt1Nzr3Au9G5Mr59XK`](https://testnet.ccdscan.io/?dcount=1&dentity=account&daddress=4mzwHEZNgsjkcjgxDunoXj4yZCeQsqepFt1Nzr3Au9G5Mr59XK) (creation tx `7d4d4ebb59ed07868e02486c58ca344c1c9d0662ea9b0baa06fd1fbcaa4e1326`)
+  - **x402 Facilitator Sponsor (`IP#0`)**: [`4CJoFAiUdW5v5AortYzqiyfYEqQ6qAC8HTtsPwcyMpm1fJwn4G`](https://testnet.ccdscan.io/?dcount=1&dentity=account&daddress=4CJoFAiUdW5v5AortYzqiyfYEqQ6qAC8HTtsPwcyMpm1fJwn4G) (creation tx `4e7fc2cf2be699cfd187147018c33ea92183d42d66de4f3fb7f39fc8e094d3f6`)
+  - **CIS-8 `<12801,0>` Gateway Key Binding**: Ed25519 key `3e2bc73b9fdd47b0413f4661fcca7e9b54907ddee889d05771dce9e647b6f848` bound on-chain under namespace `signet-gateway` ([tx `4a4b1d73...`](https://testnet.ccdscan.io/?dcount=1&dentity=transaction&dhash=4a4b1d737a8746ada79dc31b4acab89c894837e8e5f99608e7740cadd9a0ed33)).
+  - **CIS-8004 `<12802,0>` Agent Registration**: Token **`6a08000000000000`** minted on-chain linking `https://bot.fableim.lol/.well-known/agent.json` + exact SHA-256 `e2affa59386ae8e8fb2216854475689850add099a142f48f3652a88b731ff49a` + CIS-8 reference ([tx `cc62a007...`](https://testnet.ccdscan.io/?dcount=1&dentity=transaction&dhash=cc62a00768ad9ff9b5adbe27e08cc56e2240db697700779b3ea1822d75249b5a)).
+  - **x402 Real Testnet Broadcast (`TransferWithMemo`)**: Step-2 `/api/x402/invoke` settlement broadcasts a real sponsored `TransferWithMemo` (`0.001 CCD`) from the Sponsor account to the Signet Provider account over `grpc.testnet.concordium.com:20000` with the x402 challenge/service memo, returning the finalized on-chain `txHash` and CCDScan URL (`SETTLED_ONCHAIN_FINALIZED`).
 - **Live Testnet Reads**: Block height, block hash, CIS-8004 `<12802,0>` token metadata & SHA-256 verification, CIS-8 `<12801,0>` event counts, account balances/tx counts, Protocol-10 PLTs, and IP/AR registry are 100% live Concordium Testnet RPC reads.
-- **Zero-Wallet Judge Mode (`sandbox_ephemeral_ed25519`)**: To let judges test the entire flow in 1 click inside an incognito browser with zero wallet setup or faucet wait, `/api/x402/sign-demo` creates a real ephemeral Ed25519 keypair to sign the `exact` sponsored payload and labels `signatureMode: "sandbox_ephemeral_ed25519"` clearly on every receipt. If `window.concordium` (Concordium Browser Wallet) is detected, the Console also exposes direct wallet connection.
+- **Zero-Wallet Client Mode (`sandbox_ephemeral_ed25519` client auth)**: To let judges test the entire flow in 1 click inside an incognito browser with zero wallet setup or faucet wait, `/api/x402/sign-demo` creates an ephemeral Ed25519 client authorization signature for `X-PAYMENT`; once verified, the Facilitator settles with a real sponsored transaction on Concordium Testnet (`signatureMode: "concordium_testnet_transfer_with_memo"`).
 
 ---
 
@@ -52,10 +58,10 @@ curl -i https://bot.fableim.lol/.well-known/agent.json
 # 2. Query live Concordium Testnet telemetry
 curl -s https://bot.fableim.lol/api/concordium/telemetry | jq '{live, block: .latestBlock.height, cis8004: .contracts.cis8004.registeredAgents, plts: .plts.totalCount}'
 
-# 3. Verify live CIS-8004 <12802,0> token 5a00000000000000 against on-chain SHA-256
+# 3. Verify Signet's live minted CIS-8004 <12802,0> token 6a08000000000000 against on-chain SHA-256
 curl -s -X POST https://bot.fableim.lol/api/concordium/inspect-agent \
   -H "Content-Type: application/json" \
-  -d '{"tokenId":"5a00000000000000"}' | jq '{found, onChainChecksum, match: .cardVerification.checksumMatches, owner: .ownerAccount.address}'
+  -d '{"tokenId":"6a08000000000000"}' | jq '{found, onChainChecksum, match: .cardVerification.checksumMatches, owner: .ownerAccount.address}'
 
 # 4. Trigger genuine HTTP 402 Payment Required (x402 Sponsored Exact EURQ)
 curl -i -X POST https://bot.fableim.lol/api/x402/invoke \

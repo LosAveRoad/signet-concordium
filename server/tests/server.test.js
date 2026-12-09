@@ -14,7 +14,12 @@ let app;
 let baseUrl;
 
 test.before(async () => {
-  app = createSignetServer({ dbPath, keysPath, origin: "https://bot.fableim.lol" });
+  app = createSignetServer({
+    dbPath,
+    keysPath,
+    concordiumKeysPath: null,
+    origin: "https://bot.fableim.lol",
+  });
   await new Promise((resolve) => app.server.listen(0, "127.0.0.1", resolve));
   const addr = app.server.address();
   baseUrl = `http://127.0.0.1:${addr.port}`;

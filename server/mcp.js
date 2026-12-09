@@ -97,7 +97,7 @@ export const MCP_TOOLS = [
         address: {
           type: "string",
           description: "Concordium Testnet Base58 account address",
-          default: "3hoBjtL583DTAT7qY5wVweSu6S6RamX2wQnuSsofexaCkd6E7Y",
+          default: "4mzwHEZNgsjkcjgxDunoXj4yZCeQsqepFt1Nzr3Au9G5Mr59XK",
         },
       },
       required: ["address"],
@@ -231,7 +231,7 @@ export async function handleMcpJsonRpc(body, deps) {
         output = ledger.verifyChain();
       } else if (toolName === "inspect_concordium_account") {
         output = await inspectAccount(
-          args.address || "3hoBjtL583DTAT7qY5wVweSu6S6RamX2wQnuSsofexaCkd6E7Y"
+          args.address || "4mzwHEZNgsjkcjgxDunoXj4yZCeQsqepFt1Nzr3Au9G5Mr59XK"
         );
       } else {
         return {

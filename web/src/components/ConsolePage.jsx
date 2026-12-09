@@ -60,7 +60,7 @@ export default function ConsolePage({ navigate }) {
   const [x402Busy, setX402Busy] = useState(false);
 
   // Module 3: Live CIS-8004 <12802,0> Inspector
-  const [tokenIdInput, setTokenIdInput] = useState("5a00000000000000");
+  const [tokenIdInput, setTokenIdInput] = useState("6a08000000000000");
   const [inspectResult, setInspectResult] = useState(null);
   const [inspectBusy, setInspectBusy] = useState(false);
 
@@ -224,8 +224,8 @@ export default function ConsolePage({ navigate }) {
       });
 
       // 2. Live CIS-8004 <12802,0> Token Verification
-      updateJudgeStep("cis8004", { status: "running", detail: "Hashing token 5a00…" });
-      const insp = await apiPost("/api/concordium/inspect-agent", { tokenId: "5a00000000000000" });
+      updateJudgeStep("cis8004", { status: "running", detail: "Hashing token 6a08…" });
+      const insp = await apiPost("/api/concordium/inspect-agent", { tokenId: "6a08000000000000" });
       if (insp.ok) setInspectResult(insp.data);
       updateJudgeStep("cis8004", {
         status: "done",
@@ -716,6 +716,20 @@ export default function ConsolePage({ navigate }) {
                     <code>{x402State.settled.data.settlementReceipt.signatureMode}</code>
                   </div>
                   <div className="obs-kv">
+                    <span>Testnet Tx</span>
+                    {x402State.settled.data.settlementReceipt.ccdscanTxUrl ? (
+                      <a
+                        href={x402State.settled.data.settlementReceipt.ccdscanTxUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {shortHash(x402State.settled.data.settlementReceipt.txHash, 10, 8)} ↗
+                      </a>
+                    ) : (
+                      <code>{shortHash(x402State.settled.data.settlementReceipt.txHash, 10, 8)}</code>
+                    )}
+                  </div>
+                  <div className="obs-kv">
                     <span>Anchored Live Block</span>
                     {x402State.settled.data.settlementReceipt.anchoredBlockUrl ? (
                       <a
@@ -757,6 +771,7 @@ export default function ConsolePage({ navigate }) {
 
             <div className="obs-select-grid">
               {[
+                ["6a08000000000000", "Token 6a08… (Signet LIVE)"],
                 ["5a00000000000000", "Token 5a00… (CHART-11)"],
                 ["5b00000000000000", "Token 5b00… (Fleet)"],
                 ["1307000000000000", "Token 1307… (Latest)"],
@@ -781,7 +796,7 @@ export default function ConsolePage({ navigate }) {
                 className="obs-input"
                 value={tokenIdInput}
                 onChange={(e) => setTokenIdInput(e.target.value)}
-                placeholder="CIS-8004 hex tokenId (e.g. 5a00000000000000)"
+                placeholder="CIS-8004 hex tokenId (e.g. 6a08000000000000)"
                 aria-label="CIS-8004 token ID"
               />
               <button

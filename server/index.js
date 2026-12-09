@@ -14,6 +14,7 @@ import { X402Facilitator, X402_SERVICES } from "./x402.js";
 import { buildAgentCard } from "./agent-card.js";
 import { SseHub } from "./sse.js";
 import { handleMcpJsonRpc, MCP_TOOLS } from "./mcp.js";
+import { createOnChainSettler } from "./onchain.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(__dirname, "..");
@@ -126,6 +127,7 @@ export function createSignetServer(options = {}) {
   const gatewayKeys = loadOrCreateGatewayKeys(keysPath);
   const ledger = new AuditLedger({ dbPath, keys: gatewayKeys });
   const x402 = new X402Facilitator({ gatewayKeys });
+  const onchain = createOnChainSettler({ keysPath: options.concordiumKeysPath });
   const sse = new SseHub();
   const startedAt = Date.now();
 
@@ -194,6 +196,7 @@ export function createSignetServer(options = {}) {
           ledger: ledger.stats(),
           mcpToolsCount: MCP_TOOLS.length,
           x402ServicesCount: Object.keys(X402_SERVICES).length,
+          onchain: onchain.getPublicSummary(),
           timestamp: new Date().toISOString(),
         });
       }
@@ -263,7 +266,7 @@ export function createSignetServer(options = {}) {
       if (req.method === "GET" && pathname === "/api/concordium/account") {
         const address =
           url.searchParams.get("address") ||
-          "3hoBjtL583DTAT7qY5wVweSu6S6RamX2wQnuSsofexaCkd6E7Y";
+          "4mzwHEZNgsjkcjgxDunoXj4yZCeQsqepFt1Nzr3Au9G5Mr59XK";
         const account = await inspectAccount(address);
         return sendJson(res, 200, account);
       }
@@ -413,7 +416,7 @@ export function createSignetServer(options = {}) {
           );
         }
 
-        // STEP 2: Verify X-PAYMENT Ed25519 sender signature + Sponsor & Settle -> HTTP 200 OK!
+        // STEP 2: Verify X-PAYMENT Ed25519 sender signature + broadcast real Testnet TransferWithMemo (if configured) -> HTTP 200 OK!
         const settled = x402.verifyAndSettle({
           paymentHeader: String(paymentHeader),
           liveTelemetry: telemetry,
@@ -423,6 +426,40 @@ export function createSignetServer(options = {}) {
             error: settled.errorCode,
             message: settled.message,
           });
+        }
+
+        if (onchain.isEnabled()) {
+          try {
+            const onChainResult = await onchain.submitSponsoredSettlementTx({
+              challengeId: settled.settlementReceipt.challengeId,
+              serviceId: settled.serviceId,
+              agentProfileId: settled.agentProfileId,
+              asset: settled.settlementReceipt.asset,
+              amountDisplay: settled.settlementReceipt.amountDisplay,
+              ownerCommitment: trustResult.ownerCommitment,
+            });
+            if (onChainResult?.submitted && onChainResult?.txHash) {
+              const r = settled.settlementReceipt;
+              r.status = onChainResult.finalized
+                ? "SETTLED_ONCHAIN_FINALIZED"
+                : "SETTLED_ONCHAIN_SUBMITTED";
+              r.signatureMode = "concordium_testnet_transfer_with_memo";
+              r.settlementNote =
+                "Real Concordium Testnet TransferWithMemo (0.001 CCD sponsored by facilitator) finalized on-chain with x402 challenge memo and Ed25519 cosignatures.";
+              r.offChainEnvelopeDigest = r.txHash;
+              r.txHash = onChainResult.txHash;
+              r.ccdscanTxUrl = onChainResult.explorerTxUrl;
+              r.ccdexplorerTxUrl = onChainResult.ccdexplorerTxUrl;
+              r.onChainMemo = onChainResult.memoJson;
+              if (onChainResult.blockHash) {
+                r.anchoredBlockHash = onChainResult.blockHash;
+                r.anchoredBlockUrl = explorerLinks.ccdscanBlock(onChainResult.blockHash);
+              }
+              settled.paymentResponseHeader = Buffer.from(JSON.stringify(r), "utf8").toString("base64");
+            }
+          } catch (ocErr) {
+            settled.settlementReceipt.onChainError = ocErr?.message || "Testnet broadcast error";
+          }
         }
 
         const deliverable = buildAgentCommerceOutput({
@@ -556,6 +593,7 @@ export function createSignetServer(options = {}) {
     sse,
     gatewayKeys,
     close() {
+      onchain.close();
       sse.close();
       ledger.close();
       return new Promise((resolve) => server.close(() => resolve()));

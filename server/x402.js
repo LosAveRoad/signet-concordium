@@ -1,9 +1,9 @@
 import crypto from "node:crypto";
 import { X402_NETWORK, explorerLinks } from "./concordium.js";
 
-// Concordium Testnet CIS-8004 / facilitator reference addresses (public testnet addresses)
-export const RESOURCE_SERVER_ADDRESS = "3hoBjtL583DTAT7qY5wVweSu6S6RamX2wQnuSsofexaCkd6E7Y";
-export const FACILITATOR_SPONSOR_ADDRESS = "3dt3UMPzRASZndjmKpSWgCP2HhmoxZrgs8FDPtZjNHZzj13hhB";
+// Concordium Testnet Signet real funded accounts (created on Concordium Testnet IP#0)
+export const RESOURCE_SERVER_ADDRESS = "4mzwHEZNgsjkcjgxDunoXj4yZCeQsqepFt1Nzr3Au9G5Mr59XK";
+export const FACILITATOR_SPONSOR_ADDRESS = "4CJoFAiUdW5v5AortYzqiyfYEqQ6qAC8HTtsPwcyMpm1fJwn4G";
 
 export const X402_SERVICES = {
   "plt-compliance-quote": {
@@ -195,7 +195,7 @@ export class X402Facilitator {
     };
   }
 
-  verifyAndSettle({ paymentHeader, liveTelemetry }) {
+  verifyAndSettle({ paymentHeader, liveTelemetry, onChainResult = null }) {
     let decoded;
     try {
       const raw = paymentHeader.trim().startsWith("{")
@@ -279,12 +279,19 @@ export class X402Facilitator {
     entry.consumed = true;
     const settledAt = new Date().toISOString();
     const blockHeight = liveTelemetry?.latestBlock?.height ?? null;
-    const blockHash = liveTelemetry?.latestBlock?.hash ?? null;
+    const blockHash = onChainResult?.blockHash || liveTelemetry?.latestBlock?.hash || null;
 
     const sponsorPreimage = `${recomputedTxHash}|${req.extra.feePayer}|${blockHash || "pending"}|${settledAt}`;
     const sponsorSignature = crypto
       .sign(null, Buffer.from(sponsorPreimage, "utf8"), this.gatewayKeys.privateKey)
       .toString("hex");
+
+    const hasOnChainTx = Boolean(onChainResult?.submitted && onChainResult?.txHash);
+    const status = hasOnChainTx
+      ? onChainResult.finalized
+        ? "SETTLED_ONCHAIN_FINALIZED"
+        : "SETTLED_ONCHAIN_SUBMITTED"
+      : "SETTLED_SPONSORED_SANDBOX";
 
     const receiptId = `rcpt_${Date.now().toString(36)}_${crypto.randomBytes(4).toString("hex")}`;
     const settlementReceipt = {
@@ -292,10 +299,13 @@ export class X402Facilitator {
       x402Version: 2,
       scheme: "exact",
       network: req.network,
-      status: "SETTLED_SPONSORED_SANDBOX",
-      settlementNote:
-        "Sender & Facilitator Ed25519 signatures cryptographically verified and anchored to live Concordium Testnet block state. Zero gas paid by agent (sponsored feePayer).",
-      signatureMode: decoded.signatureMode || "sandbox_ephemeral_ed25519",
+      status,
+      settlementNote: hasOnChainTx
+        ? "Real Concordium Testnet TransferWithMemo (0.001 CCD sponsored by facilitator) broadcast on-chain with x402 challenge memo and Ed25519 cosignatures."
+        : "Sender & Facilitator Ed25519 signatures cryptographically verified and anchored to live Concordium Testnet block state. Zero gas paid by agent (sponsored feePayer).",
+      signatureMode: hasOnChainTx
+        ? "concordium_testnet_transfer_with_memo"
+        : decoded.signatureMode || "sandbox_ephemeral_ed25519",
       challengeId: env.challengeId,
       serviceId: req.extra.serviceId,
       asset: req.asset,
@@ -304,13 +314,18 @@ export class X402Facilitator {
       payTo: req.payTo,
       feePayer: req.extra.feePayer,
       gasPaidByAgentCcd: "0.000000",
-      txHash: recomputedTxHash,
+      txHash: hasOnChainTx ? onChainResult.txHash : recomputedTxHash,
+      offChainEnvelopeDigest: recomputedTxHash,
       senderSignatureVerified: true,
       sponsorSignature,
       facilitatorKeyId: this.gatewayKeys.keyId,
       anchoredBlockHeight: blockHeight,
       anchoredBlockHash: blockHash,
       anchoredBlockUrl: blockHash ? explorerLinks.ccdscanBlock(blockHash) : null,
+      ccdscanTxUrl: hasOnChainTx ? onChainResult.explorerTxUrl : null,
+      ccdexplorerTxUrl: hasOnChainTx ? onChainResult.ccdexplorerTxUrl : null,
+      onChainMemo: hasOnChainTx ? onChainResult.memoJson : null,
+      onChainError: onChainResult?.error || null,
       payToExplorerUrl: explorerLinks.ccdscanAccount(req.payTo),
       feePayerExplorerUrl: explorerLinks.ccdscanAccount(req.extra.feePayer),
       settledAt,
