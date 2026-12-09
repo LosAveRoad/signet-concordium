@@ -1,0 +1,24 @@
+{
+  "name": "signet-concordium-trusted-agents",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Signet — Accountable Cross-Chain AI Agent Commerce & Trust Gateway on Concordium (Verified by Concordium, CIS-8004/ERC-8004, CIS-8, x402 Sponsored PLT, EU AI Act Art. 12, MCP)",
+  "scripts": {
+    "dev:server": "node server/index.js",
+    "test:server": "node --test server/tests/server.test.js",
+    "dev:web": "vite --config web/vite.config.js",
+    "build:web": "vite build --config web/vite.config.js",
+    "deploy:web": "rsync -a --delete web/dist/ /var/www/bot.fableim.lol/"
+  },
+  "dependencies": {
+    "framer-motion": "^11.15.0",
+    "lucide-react": "^0.469.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "vite": "^6.0.7"
+  }
+}
